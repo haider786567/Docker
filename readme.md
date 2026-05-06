@@ -1,6 +1,6 @@
 # Docker Setup Guide
 
-This guide provides instructions on how to set up Docker, build an image, and run a container based on the `Backend` directory of this project.
+This guide provides instructions on how to set up Docker, build an image, and run the app with either Docker directly or Docker Compose.
 
 ## Prerequisites
 
@@ -71,54 +71,77 @@ Here are some common commands to manage your images and containers:
   docker rmi express_server
   ```
 
-## 4. Docker Compose for Local Development (Code Sync)
+## 4. Docker Compose for Local Development
 
-To automatically sync your local codebase with the running Docker container without needing to rebuild the image every time you make a change, you can use **Docker Compose** with **Volumes**.
+Use Docker Compose from the project root to build and run both services together. The current compose file starts the `backend` on port `3000` and the `frontend` on port `5173`, and it mounts both folders for local code sync.
 
-### The `docker-compose.yml` File
-
-Ensure you have a `docker-compose.yml` file in the root of your project. Here is how we configured it to enable local code syncing:
+### Current `docker-compose.yml`
 
 ```yaml
 services:
   backend:
-    build: ./Backend
+    build:
+      context: ./Backend
+      dockerfile: dockerfile
     ports:
-      - "8080:3000"
+      - "3000:3000"
     volumes:
-      # Syncs your local ./Backend folder to the working directory in the container (e.g. /app)
       - ./Backend:/app
-      # Uses a named volume for node_modules so local files don't overwrite container modules
       - backend_node_modules:/app/node_modules
-    # Starts nodemon in legacy watch mode to detect file changes inside the container
-    command: npx nodemon -L /app/server.js
+    command: sh -c "npm ci && node server.js"
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./Frontend:/app
+      - frontend_node_modules:/app/node_modules
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
 
-volumes: 
+volumes:
   backend_node_modules:
+  frontend_node_modules:
 ```
-*(Note: Change `/app` to whatever `WORKDIR` is set to in your `Backend/Dockerfile`)*
 
 ### Docker Compose Commands
 
-- **Start the setup and sync code:**
-  Navigate to the directory containing your `docker-compose.yml` and run:
-  ```bash
-  docker compose up
-  ```
-  *(Any changes you make in the `Backend` folder will now immediately reflect inside the container).*
-
-- **Run in the background (detached mode):**
-  ```bash
-  docker compose up -d
-  ```
-
-- **Rebuild the image:**
-  If you install new npm packages or change the `Dockerfile`, you need to rebuild:
+- **Build and start both services:**
   ```bash
   docker compose up --build
   ```
 
-- **Stop the containers:**
+- **Start both services in the background:**
+  ```bash
+  docker compose up -d --build
+  ```
+
+- **Start without rebuilding:**
+  ```bash
+  docker compose up
+  ```
+
+- **View logs:**
+  ```bash
+  docker compose logs -f
+  ```
+
+- **List running services:**
+  ```bash
+  docker compose ps
+  ```
+
+- **Stop the stack:**
   ```bash
   docker compose down
   ```
+
+- **Remove containers, networks, and volumes:**
+  ```bash
+  docker compose down -v
+  ```
+
+### When To Rebuild
+
+Use `docker compose up --build` after changing a Dockerfile, adding npm dependencies, or updating the compose configuration. For ordinary code changes in `Backend/` or `Frontend/`, `docker compose up` is usually enough because the folders are mounted into the containers.

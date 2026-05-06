@@ -1,12 +1,25 @@
 services:
   backend:
-    build: ./Backend
+    build:
+      context: ./Backend
+      dockerfile: dockerfile
     ports:
-    - "8080:3000"
+      - "3000:3000"
     volumes:
-    - ./Backend:/app
-    - backend_node_modules:/app/node_modules
-    command: npx nodemon -L /app/server.js
+      - ./Backend:/app
+      - backend_node_modules:/app/node_modules
+    command: sh -c "npm ci && node server.js"
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./Frontend:/app
+      - frontend_node_modules:/app/node_modules
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
 
-volumes: 
+volumes:
   backend_node_modules:
+  frontend_node_modules:
